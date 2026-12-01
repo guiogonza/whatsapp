@@ -308,6 +308,13 @@ Turnos (`turnos_co`) llama por voz (Twilio) al conductor cuando lo llama a desca
 - **Saldo de Twilio en el panel admin** (`public/index.html` + `public/js/app.js` `loadTwilioSaldo()`, cabecera derecha; amarillo bajo US$5, rojo bajo US$2): llama a `GET /api/twilio/saldo` (`server-baileys.js`, caché de 5 min), que le pregunta a Turnos por la red interna (`/api/interno/twilio-saldo`, `X-Bot-Secret` = `PUERTO_BOT_SECRET`). El token de Twilio vive **solo** en el `.env` de Turnos, no aquí. Ojo: la contraseña del panel se valida solo en el navegador y el servidor no tiene `API_KEY`, así que el endpoint responde a quien lo pida directo (solo devuelve el saldo).
 - **Respuesta del conductor → Turnos** (`lib/session/webhook.js`, tras los flujos PUERTO/TURNO): todo texto (o botón) de un número con teléfono que no sea de esos flujos se reenvía a `POST /api/interno/confirmacion-whatsapp` de Turnos, que lo guarda como confirmación SOLO si ese teléfono tiene un vehículo `llamado`. Sin esperar respuesta y con el error tragado: si Turnos no responde, el mensaje se procesa igual. Quien llega con nombre de usuario (BSUID, sin teléfono) no se reenvía porque no se puede cruzar con su turno.
 
+## Inspección Hesego: moto o carro (dic. 2026)
+
+- Recorrido: `INSPECCION` → sede → **tipo** (*1* Moto, *2* Carro; paso `ELEGIR_TIPO`) → placa → auditor → 4 fotos → ítems dañados. La placa debe ser del tipo elegido (moto `ABC12D`/`ABC12`, carro `ABC123`); en el paso de la placa *1*/*2* cambian el tipo.
+- Listas: **carro 20** y **moto 21** (termina en *Batería*). Están copiadas con nombres idénticos en tres sitios: `lib/session/inspeccion-flow.js` (`ITEMS_CARRO`/`ITEMS_MOTO`), `hesego-inspecciones/backend/server.js` y `frontend/src/components/Inspeccion.jsx`. El backend elige la lista por la placa (`itemsDePlaca`) y calcula el porcentaje sobre ese total; las inspecciones anteriores no cambian.
+- Al desplegar un cambio de listas: **backend de inspecciones antes que el bot** (el backend viejo descartaba en silencio los daños con nombres que no conocía; el nuevo los rechaza, salvo los links de carro creados para motos antes del cambio).
+- Pruebas: `node scripts/pruebas/inspeccion-tipo.test.js <raíz con />`.
+
 ## Inspección Hesego: dos URLs al backend de inspecciones (nov. 2026)
 
 - `INSP_API_URL` (`https://inspecciones.logisticahesego.com`, mismo servidor 164.68.118.86) es la **pública**: arma el enlace `/ver/<id>` que recibe el usuario, así que no debe cambiarse a una dirección interna.
