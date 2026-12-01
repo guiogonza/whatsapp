@@ -3706,6 +3706,9 @@ async function initialize() {
         // Iniciar procesador de consolidación de mensajes (persistente en BD)
         sessionManager.startConsolidationProcessor();
 
+        // Aviso a la persona cuando una conversación se cierra por tiempo (ver lib/session/aviso-cierre.js)
+        require('./lib/session/aviso-cierre').iniciarBarrido();
+
         // Iniciar seguimiento diario de operatividad plataformagps
         // (solo si hesego-operatividad NO esta desplegado; si GPSWOX_WEBHOOK_URL
         // esta configurado, ese proyecto corre su propio scheduler para evitar
