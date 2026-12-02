@@ -308,6 +308,18 @@ Turnos (`turnos_co`) llama por voz (Twilio) al conductor cuando lo llama a desca
 - **Saldo de Twilio en el panel admin** (`public/index.html` + `public/js/app.js` `loadTwilioSaldo()`, cabecera derecha; amarillo bajo US$5, rojo bajo US$2): llama a `GET /api/twilio/saldo` (`server-baileys.js`, caché de 5 min), que le pregunta a Turnos por la red interna (`/api/interno/twilio-saldo`, `X-Bot-Secret` = `PUERTO_BOT_SECRET`). El token de Twilio vive **solo** en el `.env` de Turnos, no aquí. Ojo: la contraseña del panel se valida solo en el navegador y el servidor no tiene `API_KEY`, así que el endpoint responde a quien lo pida directo (solo devuelve el saldo).
 - **Respuesta del conductor → Turnos** (`lib/session/webhook.js`, tras los flujos PUERTO/TURNO): todo texto (o botón) de un número con teléfono que no sea de esos flujos se reenvía a `POST /api/interno/confirmacion-whatsapp` de Turnos, que lo guarda como confirmación SOLO si ese teléfono tiene un vehículo `llamado`. Sin esperar respuesta y con el error tragado: si Turnos no responde, el mensaje se procesa igual. Quien llega con nombre de usuario (BSUID, sin teléfono) no se reenvía porque no se puede cruzar con su turno.
 
+## Seguimiento de Torre (COINTRA) por Cloud API (dic. 2026)
+
+Torre envía plantillas `torre_*` (p. ej. `torre_seg_*`, `torre_valida_salida_viaje`) por `POST /api/cloud/send` y el conductor contesta con texto libre. Código: `lib/session/torre-seguimiento.js`, enganchado en `lib/session/webhook.js` y en `whatsapp-cloud-api.js` (`sendTemplateMessage`).
+
+- **Registro de a quién se le escribió:** cada plantilla `torre_*` enviada con éxito guarda el celular en la tabla `torre_destinatarios` (sobrevive a reinicios; ventana `TORRE_VENTANA_HORAS`, 24 h por defecto; se limpia a los 7 días).
+- **Qué se reenvía a Torre** (`COINTRA_WEBHOOK_URL` con `X-Internal-Secret` = `COINTRA_WEBHOOK_SECRET`): **todo texto**, sin recortar ni límite de dígitos, de un celular registrado en las últimas 24 h; y, como antes, texto de hasta 200 caracteres con 4 o más dígitos de cualquier remitente (respuesta del manifiesto). Lo demás no se reenvía (Ley 1581). Cuerpo: `phoneNumber`, `message` (completo), `sessionName: 'cloud-api'`, `messageId` (wamid entrante) y `receivedAt` (ISO UTC).
+- **Respuesta de Torre:** `resultado` distinto de `ignorado` → atendido (el mensaje no sigue por otros flujos ni se guarda en `webhook_messages`); `ignorado` o sin `resultado` → flujo normal.
+- **Reintentos:** sin respuesta, 5xx, 429 o 408 → cola `torre_reenvios` y nuevo intento a 1, 5 y 15 min de haber llegado, mismo `messageId` (Torre descarta repetidos); 4xx no se reintenta; agotados quedan `fallido` y se borran a las 24 h. Mientras se reintenta, la respuesta de un celular registrado se da por atendida (no le contesta otro flujo); con la regla del manifiesto sigue su flujo normal, como antes. Lo arranca `iniciarReintentos()` desde `server-baileys.js`.
+- **Logs:** para los celulares registrados no se escribe el celular completo (solo `***1234`) ni el texto. Los demás mensajes se registran como siempre.
+- Fotos y audios siguen por `/incoming-media` sin cambios. `POST /api/cloud/send` ya devolvía el `messageId` (wamid) del envío.
+- Pruebas: `node scripts/pruebas/torre-seguimiento.test.js <raíz con />`.
+
 ## Inspección Hesego: moto o carro (dic. 2026)
 
 - Recorrido: `INSPECCION` → sede → **tipo** (*1* Moto, *2* Carro; paso `ELEGIR_TIPO`) → placa → auditor → 4 fotos → ítems dañados. La placa debe ser del tipo elegido (moto `ABC12D`/`ABC12`, carro `ABC123`); en el paso de la placa *1*/*2* cambian el tipo.

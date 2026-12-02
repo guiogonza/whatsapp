@@ -3708,6 +3708,7 @@ async function initialize() {
 
         // Aviso a la persona cuando una conversación se cierra por tiempo (ver lib/session/aviso-cierre.js)
         require('./lib/session/aviso-cierre').iniciarBarrido();
+        require('./lib/session/torre-seguimiento').iniciarReintentos(); // reintentos a Torre (1, 5 y 15 min)
 
         // Iniciar seguimiento diario de operatividad plataformagps
         // (solo si hesego-operatividad NO esta desplegado; si GPSWOX_WEBHOOK_URL
