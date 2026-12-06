@@ -1804,6 +1804,45 @@ app.post('/api/sessions/rotation/rotate', (req, res) => {
 const gpswoxSession = require('./lib/session/gpswox-session');
 
 /**
+ * Envía un texto por la sesión GPSwox; si no está conectada, por otra sesión Baileys READY (no FX); si no hay ninguna, por la
+ * Cloud API envuelto en la plantilla aprobada alerta_vehiculo (igual que la pasarela GET /), que no depende de la ventana de
+ * 24 h. Devuelve { success, via } o { success: false, error }. Nunca lanza.
+ */
+async function enviarConRespaldo(phoneNumber, message) {
+    const numero = String(phoneNumber).replace(/@.*$/, '');
+    const jid = `${numero}@s.whatsapp.net`;
+    const preferida = gpswoxSession.getGPSwoxSessionName();
+    const otras = (sessionManager.getActiveSessions ? sessionManager.getActiveSessions() : []).map(x => x.name);
+    for (const nombre of [preferida, ...otras.filter(n => n !== preferida && !/^fx/i.test(n))]) {
+        const session = sessionManager.getSession(nombre);
+        if (!session || !session.socket || session.state !== config.SESSION_STATES.READY) continue;
+        try {
+            await session.socket.sendMessage(jid, { text: message });
+            if (nombre !== preferida) console.log(`📨 [respaldo] ${preferida} no disponible: mensaje enviado por ${nombre}`);
+            return { success: true, via: nombre };
+        } catch (e) {
+            console.warn(`⚠️ [respaldo] Falló el envío por ${nombre}: ${e.message}`);
+        }
+    }
+    try {
+        const cloud = require('./lib/session/whatsapp-cloud-api');
+        if (cloud.isConfigured()) {
+            const txt = String(message).replace(/[*\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200) || 'Mensaje';
+            const hora = new Date().toLocaleString('es-CO', { timeZone: 'America/Bogota', hour12: false }).replace(',', '');
+            const envuelto = `hola RASTREAR te informa una alerta en su vehículo *AVISO* ha presentado *${txt}* Ubicación: Ver servidor Hora: ${hora}`;
+            const r = await sessionManager.sendMessageHybrid(numero, envuelto);
+            if (r && r.success) {
+                console.log('📨 [respaldo] Ninguna sesión Baileys conectada: mensaje enviado por la Cloud API (plantilla)');
+                return { success: true, via: 'cloud-api' };
+            }
+        }
+    } catch (e) {
+        console.warn(`⚠️ [respaldo] Falló la Cloud API: ${e.message}`);
+    }
+    return { success: false, error: 'Ninguna sesión de WhatsApp disponible' };
+}
+
+/**
  * POST /api/gpswox/session/send - Envia un mensaje directo por la sesion
  * dedicada GPSwox. Usado por el proyecto hesego-operatividad (extraido de
  * este monolito) para enviar respuestas del bot y los recordatorios diarios,
@@ -1823,15 +1862,11 @@ app.post('/api/gpswox/session/send', async (req, res) => {
             return res.status(400).json({ success: false, error: 'phoneNumber y message son requeridos' });
         }
 
-        const gpswoxSessionName = gpswoxSession.getGPSwoxSessionName();
-        const session = sessionManager.getSession(gpswoxSessionName);
-        if (!session || !session.socket || session.state !== config.SESSION_STATES.READY) {
-            return res.status(503).json({ success: false, error: 'Sesion GPSwox no disponible' });
-        }
-
-        const jid = phoneNumber.includes('@') ? phoneNumber : `${phoneNumber}@s.whatsapp.net`;
-        await session.socket.sendMessage(jid, { text: message });
-        res.json({ success: true });
+        // Respaldo (dic. 2026): si la sesión GPSwox está caída se usa otra sesión Baileys conectada y, sin ninguna, la Cloud API
+        // con plantilla. El 2026-12-05 todas las sesiones cayeron y el monitor no pudo avisar porque solo usaba esta sesión.
+        const resultado = await enviarConRespaldo(phoneNumber, message);
+        if (!resultado.success) return res.status(503).json(resultado);
+        res.json(resultado);
     } catch (error) {
         res.status(500).json({ success: false, error: error.message });
     }
