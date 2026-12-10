@@ -187,9 +187,9 @@ module.exports = {
     // ============================================
     // GPSwox Platform Servers
     // ============================================
-    // DEV: http://213.199.45.139/
+    // DEV: https://gps.rastrear.com.co/ (el 213 es solo respaldo)
     // PRD: https://gps.rastrear.com.co/ (el servidor anterior, 142.132.149.111, ya no se usa)
-    GPSWOX_API_BASE_DEV: process.env.GPSWOX_API_BASE_DEV || 'http://213.199.45.139/api',
+    GPSWOX_API_BASE_DEV: process.env.GPSWOX_API_BASE_DEV || 'https://gps.rastrear.com.co/api',
     GPSWOX_API_BASE_PRD: process.env.GPSWOX_API_BASE_PRD || 'https://gps.rastrear.com.co/api',
     GPSWOX_API_HASH_PRD: process.env.GPSWOX_API_HASH_PRD || '',
     GPSWOX_API_HASH_DEV: process.env.GPSWOX_API_HASH_DEV || '$2y$10$7bj.tJXGHGydLk4PRxux5ODsXLoMLvcfUnnM6nAF8aq4fXozkpnhq',
