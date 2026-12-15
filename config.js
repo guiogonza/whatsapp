@@ -139,7 +139,7 @@ module.exports = {
     // Palabra "turno": el bot responde con el enlace de la app de turnos de descargue.
     TURNOS_TRIGGER_KEYWORDS: (process.env.TURNOS_TRIGGER_KEYWORDS || 'TURNO,TURNOS').split(',').map(s => s.trim().toUpperCase()),
     // /apps (no /app): pantalla que lleva a instalar la PWA y, si ya esta instalada, entra directo a /app
-    TURNOS_URL: process.env.TURNOS_URL || 'https://turnos.apptu.net/enturnar',
+    TURNOS_URL: process.env.TURNOS_URL || 'https://turnos.apptu.net/enturnar?wa=1',
     // Flujo "PUERTO": lista de transportadoras de Turnos + enlace único para fotografiar el
     // manifiesto y los 4 precintos (lib/session/puerto-flow.js). La API de Turnos se llama por la
     // red interna de Docker (turnos-backend-1 comparte whatsapp-api_whatsapp-network con este bot).
