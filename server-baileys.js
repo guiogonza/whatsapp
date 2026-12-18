@@ -1984,6 +1984,32 @@ app.post('/api/inspeccion/fotos-vehiculo-completadas', async (req, res) => {
 });
 
 /**
+ * POST /api/inspeccion/avisar - Llamado por insp-backend para escribirle al auditor (inspeccion registrada
+ * con daños, o enlace de fotos vencido), por la misma sesion del chat. Mismo secreto que las fotos del vehiculo.
+ */
+app.post('/api/inspeccion/avisar', async (req, res) => {
+    try {
+        if (!config.INSP_INTERNAL_SECRET || req.headers['x-internal-secret'] !== config.INSP_INTERNAL_SECRET) {
+            return res.status(401).json({ success: false, error: 'secreto invalido' });
+        }
+        const { phoneNumber, message } = req.body || {};
+        if (!phoneNumber || !message) return res.status(400).json({ success: false, error: 'phoneNumber y message son requeridos' });
+        const jid = String(phoneNumber).includes('@') ? String(phoneNumber) : `${phoneNumber}@s.whatsapp.net`;
+        // Este aviso significa que la inspección quedó registrada o que el link venció: el chat vuelve a quedar libre
+        await require('./lib/session/inspeccion-session').liberarFotosDanos(jid);
+        const session = sessionManager.getSession(gpswoxSession.getGPSwoxSessionName());
+        if (!session || !session.socket || session.state !== config.SESSION_STATES.READY) {
+            return res.status(503).json({ success: false, error: 'Sesion GPSwox no disponible' });
+        }
+        const { sendMessageWithRetry } = require('./lib/session/messaging');
+        await sendMessageWithRetry(session, jid, String(message), 3);
+        res.json({ success: true });
+    } catch (error) {
+        res.status(500).json({ success: false, error: error.message });
+    }
+});
+
+/**
  * POST /internal/complete-inspection - Llamado por el backend de Preoperacional de Rastrear cuando el
  * conductor termina de subir las fotos: avisa por WhatsApp con el enlace del preoperacional realizado
  * (y, si es Cointra, que la jornada quedó iniciada). Mismo secreto que PREOP_RASTREAR_INTERNAL_SECRET.
